@@ -429,9 +429,11 @@ function publicView(db){const {dem,tong}=countCopies(db.BanSach);const cfg=cfgOf
 /* ---------------- Máy chủ: Google Sheets hoặc dùng thử ---------------- */
 let apiUrl=LS.get('tv_api')||API_URL;
 const DEMO=()=>!apiUrl;
+async function fetchHan(url,opt,ms){const ac=new AbortController();const t=setTimeout(()=>ac.abort(),ms);
+  try{return await fetch(url,{...opt,signal:ac.signal})}catch(e){if(e.name==='AbortError')throw new Error('Máy chủ Google Apps Script không phản hồi sau '+Math.round(ms/1000)+' giây. Hãy bấm Thử lại; nếu vẫn vậy, mở Apps Script › Lần thực thi để xem lỗi.');throw new Error('Không kết nối được máy chủ Google Apps Script ('+e.message+'). Kiểm tra mạng rồi bấm Thử lại.')}finally{clearTimeout(t)}}
 const Remote={
-  async pub(){const r=await fetch(apiUrl+(apiUrl.includes('?')?'&':'?')+'action=public');const j=await r.json();if(!j.ok)throw new Error(j.error);return j},
-  async post(req){const r=await fetch(apiUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({user:USER,...req})});
+  async pub(){const r=await fetchHan(apiUrl+(apiUrl.includes('?')?'&':'?')+'action=public',{},45000);const j=await r.json();if(!j.ok)throw new Error(j.error);return j},
+  async post(req){const r=await fetchHan(apiUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({user:USER,...req})},req.action==='upload'?180000:90000);
     const j=await r.json();if(!j.ok){const e=new Error(j.error||'Lỗi máy chủ');e.auth=j.auth===false;throw e}return j}
 };
 const Local={db:null,
