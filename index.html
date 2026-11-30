@@ -344,6 +344,7 @@ table.t td.r,table.t th.r{text-align:right}
 .tn.khoa{position:relative}.tn.khoa::after{content:"🔒 Bạn đọc";position:absolute;top:8px;left:8px;background:#0f172acc;color:#fff;font-size:11px;padding:2px 8px;border-radius:999px}
 .pdfv{max-height:75vh;overflow:auto;background:#e2e8f0;padding:8px;border-radius:8px;-webkit-user-select:none;user-select:none}.pdfv .pg{background:#fff;margin:0 auto 8px;max-width:900px;box-shadow:0 1px 4px #0002;display:flex;align-items:center;justify-content:center}
 .tnup{border:1px dashed var(--bd);border-radius:8px;padding:8px 10px;background:#fafafa}
+.anhup{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:6px}.anhup .acts{margin:0}.anhup .anhst{flex-basis:100%}.anhpv{width:60px;height:84px;object-fit:cover;border-radius:6px;border:1px solid #cbd5e1;background:#f1f5f9}
 @media (max-width:1000px){
   .g32{grid-template-columns:1fr}
   .hgrid{grid-template-columns:1fr}.pgrid{grid-template-columns:repeat(2,1fr)}.stats{grid-template-columns:repeat(3,1fr)}
@@ -3229,6 +3230,36 @@ A.inBiaSo=function(){const c=getCfg();modal('📔 In bìa sổ',`<div class="act
       ${b[2]?`<div class="td">Từ ngày: ${v.tu?vn(v.tu):'....../....../20......'} &nbsp; đến ngày: ${v.den?vn(v.den):'....../....../20......'}</div>`:''}</div></div>`).join(''),
      `body{font-family:'Times New Roman',serif}.bia{height:270mm;page-break-after:always;display:flex;align-items:stretch}.bia:last-child{page-break-after:auto}.kh{flex:1;border:2.5mm double #1d4ed8;border-radius:4mm;padding:30mm 18mm 16mm;display:flex;flex-direction:column;align-items:center}
       h1{font-size:30pt;text-align:center;color:#1e3a8a;line-height:1.25;margin:20mm 0 14mm;letter-spacing:1px}.so{font-size:15pt;margin-bottom:28mm}.o{width:100%;border:.5mm dashed #1d4ed8;border-radius:5mm;padding:8mm 10mm;font-size:15pt}.bl{display:flex;gap:4mm;margin:5mm 0;align-items:flex-end}.bl span{color:#1e3a8a;font-weight:bold;white-space:nowrap}.bl b{flex:1;border-bottom:.3mm dotted #333;font-weight:normal;padding-left:2mm}.td{margin-top:auto;font-style:italic;font-size:13pt}`,'size:A4 portrait;margin:10mm')}})};
+
+/* ================== PHẦN 22: CHỤP / TẢI ẢNH BÌA (tự thu nhỏ, lưu Google Drive) ================== */
+/* Thu nhỏ ảnh ngay trên máy: rộng tối đa 480 px, JPEG ~30–60 KB */
+function nenAnh(file,max=480,q=.8){return new Promise((res,rej)=>{const u=URL.createObjectURL(file);const im=new Image();
+  im.onload=()=>{let w=im.naturalWidth,h=im.naturalHeight;const k=Math.min(1,max/w,max*1.6/h);w=Math.max(1,Math.round(w*k));h=Math.max(1,Math.round(h*k));
+    const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(im,0,0,w,h);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',q))};
+  im.onerror=()=>{URL.revokeObjectURL(u);rej(new Error('Không đọc được ảnh này (định dạng không hỗ trợ). Hãy chụp lại hoặc chọn ảnh JPG/PNG.'))};im.src=u})}
+const driveAnh=id=>'https://drive.google.com/thumbnail?id='+id+'&sz=w600';
+function anhUpBind(m){['anhBia','anh'].forEach(n=>{const inp=m.root.querySelector(`.mb input[name="${n}"]`);if(!inp||inp.dataset.up)return;inp.dataset.up='1';
+  const box=document.createElement('div');box.className='anhup';
+  box.innerHTML=`<img class="anhpv" alt=""><div class="acts"><label class="btn sm">📷 Chụp bìa<input type="file" accept="image/*" capture="environment" hidden></label><label class="btn sm">🖼️ Chọn ảnh<input type="file" accept="image/*" hidden></label><button type="button" class="btn sm anhx">✖ Bỏ ảnh</button></div><div class="small muted anhst">Ảnh tự thu nhỏ (khoảng 30–60 KB) rồi lưu vào Google Drive của thư viện.</div>`;
+  inp.insertAdjacentElement('afterend',box);
+  const pv=$('.anhpv',box),st=$('.anhst',box),bx=$('.anhx',box);
+  const show=()=>{const v=inp.value.trim();pv.style.display=v?'':'none';bx.style.display=v?'':'none';if(v&&pv.getAttribute('src')!==v)pv.src=v};
+  pv.onerror=()=>{pv.style.display='none'};inp.addEventListener('input',show);inp.addEventListener('change',show);show();
+  /* nút Tự điền (ISBN) điền link ảnh bằng code → theo dõi giá trị để cập nhật ô xem trước */
+  let last=inp.value;const tk=setInterval(()=>{if(!document.body.contains(inp))return clearInterval(tk);if(inp.value!==last){last=inp.value;show()}},700);
+  bx.onclick=()=>{inp.value='';show();st.textContent='Đã bỏ ảnh. Bấm Lưu để hoàn tất.'};
+  $$('input[type=file]',box).forEach(f=>f.onchange=async()=>{const file=f.files[0];f.value='';if(!file)return;
+    if(file.type&&!/^image\//.test(file.type))return toast('Chỉ chọn file ảnh','err');
+    st.textContent='⏳ Đang thu nhỏ ảnh…';
+    try{const d=await nenAnh(file);const b64=d.split(',')[1];const kbn=Math.max(1,Math.round(b64.length*3/4/1024));
+      if(DEMO()){inp.value=d;show();st.textContent=`✔ Ảnh ${kbn} KB (chế độ dùng thử: lưu tạm trên máy này). Bấm Lưu.`;return}
+      st.textContent=`⏳ Đang tải ảnh lên Drive (${kbn} KB)…`;busy(true);
+      const ten=(($('[name=nhanDe]',m.root)||$('[name=tieuDe]',m.root)||{}).value||'anh-bia').trim().replace(/[\\/:*?"<>|]+/g,' ').slice(0,80)||'anh-bia';
+      const j=await BE().post({action:'upload',pass:PASS,name:'Bia - '+ten+'.jpg',mime:'image/jpeg',data:b64,quyen:'cong-khai'});
+      if(!j.ok||!j.fileId)throw new Error(j.error||'Tải ảnh thất bại');
+      inp.value=driveAnh(j.fileId);last=inp.value;show();st.textContent=`✔ Đã tải ảnh lên (${kbn} KB). Bấm Lưu để hoàn tất.`}
+    catch(e){st.innerHTML=`<span style="color:var(--rd)">✖ ${esc(e.message)}</span>`}finally{busy(false)}})})}
+const _modalAnh=modal;modal=function(...a){const m=_modalAnh(...a);try{anhUpBind(m)}catch(e){console.warn(e)}return m};
 
 /* ---------- Excel ---------- */
 let XP=null;
